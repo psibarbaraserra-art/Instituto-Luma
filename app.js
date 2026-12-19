@@ -839,7 +839,8 @@
       </div>
       <h2 style="margin-top:18px">Segurança</h2>
       <p class="muted small" style="margin-top:0">Para entrar no painel é preciso o CNPJ e a senha. O app bloqueia sozinho depois de 5 minutos fora da tela. A senha impede que outra pessoa abra o app neste aparelho; ela não criptografa os dados, por isso não empreste o aparelho desbloqueado.</p>
-      <div class="btns"><button class="btn" data-act="pin">Trocar senha</button></div>
+      <div class="btns"><button class="btn" data-act="pin">Trocar senha</button><button class="btn" data-act="rec">Gerar novo código de recuperação</button></div>
+      <p class="muted small">${c.rec ? 'Código de recuperação criado em <b>' + fmtD(c.recData) + '</b>. Se perdeu o papel, gere um novo: o antigo deixa de valer.' : '<b>Ainda sem código de recuperação.</b> Gere um para poder trocar a senha se esquecê-la.'}</p>
       <h2 style="margin-top:18px">Cópia de segurança</h2>
       <p class="muted small" style="margin-top:0">Os dados ficam só neste aparelho. ${c.ultimoBackup ? 'Última cópia: <b>' + fmtD(c.ultimoBackup) + '</b>.' : '<b>Nenhuma cópia baixada ainda.</b>'} Para usar em outro aparelho, baixe aqui e importe lá.</p>
       <div class="btns"><button class="btn gold" data-act="backup">Baixar cópia de segurança</button><label class="btn">Importar cópia<input type="file" accept=".json,application/json" id="imp" hidden></label></div>
@@ -1255,6 +1256,11 @@
         if (prompt('Repita a nova senha:') !== p) { toast('As senhas não conferem'); return; }
         C().salt = uid(); C().pin = await hashPin(p); save(); toast('Senha trocada');
       })(); break;
+      case 'rec': (async () => {
+        const at = prompt('Para gerar um novo código, digite a senha atual:'); if (at === null) return;
+        if ((await hashPin(at)) !== C().pin) { toast('Senha incorreta'); return; }
+        await gerarCodigo(); toast('Novo código criado. O anterior não vale mais.');
+      })(); break;
     }
   });
   document.addEventListener('input', (e) => {
@@ -1297,8 +1303,8 @@
           const d = JSON.parse(r.result);
           if (!d || !Array.isArray(d.maes) || !d.cfg) throw new Error('formato');
           if (!confirm('Substituir os dados deste aparelho pela cópia de ' + (d.cfg.ultimoBackup ? fmtD(d.cfg.ultimoBackup) : 'arquivo') + '? (' + d.maes.length + ' mães, ' + (d.fin || []).length + ' lançamentos)')) return;
-          const pin = C().pin; const salt = C().salt;
-          D = normaliza(d); D.cfg.pin = pin; D.cfg.salt = salt; save(); render(); toast('Cópia importada (a senha continua a mesma)');
+          const { pin, salt, rec, recSalt, recData } = C();
+          D = normaliza(d); Object.assign(D.cfg, { pin, salt, rec: rec || '', recSalt: recSalt || '', recData: recData || '' }); save(); render(); toast('Cópia importada (a senha continua a mesma)');
         } catch (err) { alert('Arquivo inválido. Escolha uma cópia de segurança do Instituto Luma (.json).'); }
       };
       r.readAsText(t.files[0]); t.value = '';
@@ -1310,42 +1316,71 @@
   $('#btn-tema').onclick = () => { C().tema = C().tema === 'claro' ? 'escuro' : 'claro'; save(); aplicaTema(); };
   const soDig = (s) => String(s || '').replace(/\D/g, '');
   function mascaraCnpj(v) { const d = soDig(v).slice(0, 14); let o = ''; for (let i = 0; i < d.length; i++) { if (i === 2 || i === 5) o += '.'; if (i === 8) o += '/'; if (i === 12) o += '-'; o += d[i]; } return o; }
-  let erros = 0; let esperaAte = 0;
+  let erros = 0; let esperaAte = 0; let modo = 'entrar';
+  /* ---- código de recuperação: aparece uma vez; guardamos só o "resumo" (hash) ---- */
+  const ALF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const normCod = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function novoCodigo() { const a = new Uint32Array(12); crypto.getRandomValues(a); const t = [...a].map((n) => ALF[n % ALF.length]).join(''); return t.slice(0, 4) + '-' + t.slice(4, 8) + '-' + t.slice(8); }
+  async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+  const hashCod = (c, salt) => sha('luma-rec:' + salt + ':' + normCod(c));
+  function mostraCodigo(cod) {
+    return new Promise((res) => {
+      $('#rec-cod').textContent = cod; $('#rec-ok').checked = false; $('#rec-fim').disabled = true; $('#rec').hidden = false;
+      $('#rec-ok').onchange = () => { $('#rec-fim').disabled = !$('#rec-ok').checked; };
+      $('#rec-imp').onclick = () => imprimir('Código de recuperação', `<p>Guarde esta folha em lugar seguro, longe do computador. Com este código é possível criar uma nova senha do painel do ${esc(C().nome)} sem perder os dados, caso a senha seja esquecida.</p><div style="font:700 26pt/1.4 monospace;letter-spacing:.1em;text-align:center;border:1.5px dashed #b8952f;border-radius:8px;padding:18px;margin:26px 0">${esc(cod)}</div><p>Como usar: na tela de entrada, clique em <b>Esqueci a senha</b>, digite o CNPJ, este código e a senha nova.</p>`, { sub: 'Criado em ' + fmtD(hoje()) });
+      $('#rec-fim').onclick = () => { $('#rec').hidden = true; $('#rec-cod').textContent = ''; res(); };
+    });
+  }
+  async function gerarCodigo() {
+    const cod = novoCodigo(); C().recSalt = uid(); C().rec = await hashCod(cod, C().recSalt); C().recData = hoje(); save();
+    await mostraCodigo(cod); render();
+  }
   function bloquear() {
-    const novo = !C().pin;
+    if (!C().pin) modo = 'novo'; else if (modo === 'novo') modo = 'entrar';
     if ($('#dlg').open) $('#dlg').close();
     $('#lock').hidden = false; document.body.style.overflow = 'hidden';
-    $('#lock-novo').hidden = !novo;
-    $('#lock-esqueci').hidden = novo;
-    $('#lock-sub').textContent = novo ? 'Primeiro acesso: confirme o CNPJ e crie a senha' : 'Painel administrativo';
-    $('#lock-btn').textContent = novo ? 'Criar senha e entrar' : 'Entrar'; $('#lock-btn').disabled = false;
-    $('#lock-pin').autocomplete = novo ? 'new-password' : 'current-password';
-    $('#lock-pin').value = ''; $('#lock-pin2').value = ''; $('#lock-err').textContent = '';
-    setTimeout(() => ($('#lock-cnpj').value ? $('#lock-pin') : $('#lock-cnpj')).focus(), 50);
+    const rec = modo === 'recuperar';
+    $('#lock-novo').hidden = modo === 'entrar';
+    $('#lock-codbox').hidden = !rec;
+    $('#lock-esqueci').hidden = modo !== 'entrar';
+    $('#lock-semcod').hidden = !rec; $('#lock-voltar').hidden = !rec;
+    $('#lock-pin-l').textContent = rec ? 'Nova senha' : 'Senha';
+    $('#lock-sub').textContent = modo === 'novo' ? 'Primeiro acesso: confirme o CNPJ e crie a senha' : rec ? 'Criar senha nova com o código de recuperação' : 'Painel administrativo';
+    $('#lock-btn').textContent = modo === 'novo' ? 'Criar senha e entrar' : rec ? 'Criar senha nova e entrar' : 'Entrar'; $('#lock-btn').disabled = false;
+    $('#lock-pin').autocomplete = modo === 'entrar' ? 'current-password' : 'new-password';
+    $('#lock-pin').value = ''; $('#lock-pin2').value = ''; $('#lock-cod').value = ''; $('#lock-err').textContent = '';
+    setTimeout(() => (!$('#lock-cnpj').value ? $('#lock-cnpj') : rec ? $('#lock-cod') : $('#lock-pin')).focus(), 50);
   }
-  function liberar() { $('#lock').hidden = true; document.body.style.overflow = ''; $('#lock-pin').value = ''; $('#lock-pin2').value = ''; erros = 0; render(); }
+  function liberar() { $('#lock').hidden = true; document.body.style.overflow = ''; $('#lock-pin').value = ''; $('#lock-pin2').value = ''; $('#lock-cod').value = ''; erros = 0; modo = 'entrar'; render(); }
   $('#btn-lock').onclick = bloquear;
   $('#lock-cnpj').addEventListener('input', (e) => { e.target.value = mascaraCnpj(e.target.value); });
+  $('#lock-cod').addEventListener('input', (e) => { const t = normCod(e.target.value).slice(0, 12); e.target.value = t.match(/.{1,4}/g) ? t.match(/.{1,4}/g).join('-') : ''; });
   $('#lock-form').onsubmit = async (e) => {
     e.preventDefault();
     const err = (t) => { $('#lock-err').textContent = t; };
     if (Date.now() < esperaAte) { err('Muitas tentativas. Aguarde ' + Math.ceil((esperaAte - Date.now()) / 1000) + ' segundos.'); return; }
     const p = $('#lock-pin').value;
     if (soDig($('#lock-cnpj').value) !== soDig(C().cnpj)) { err('CNPJ não confere com o do instituto.'); return; }
-    if (!C().pin) {
-      if (p.length < 6) { err('A senha precisa ter pelo menos 6 caracteres.'); return; }
-      if (p !== $('#lock-pin2').value) { err('As senhas não conferem.'); return; }
-      C().salt = uid(); C().pin = await hashPin(p); save(); liberar(); toast('Senha criada. Guarde-a em local seguro.'); return;
+    const falhou = (t) => { erros++; if (erros >= 5) { esperaAte = Date.now() + 30000; erros = 0; err(t + ' 5 vezes. Aguarde 30 segundos.'); } else err(t + '.'); };
+    if (modo === 'entrar') {
+      if ((await hashPin(p)) === C().pin) { liberar(); if (!C().rec) { toast('Novo: crie seu código de recuperação'); await gerarCodigo(); } return; }
+      $('#lock-pin').value = ''; falhou('Senha incorreta'); return;
     }
-    if ((await hashPin(p)) === C().pin) { liberar(); return; }
-    erros++; $('#lock-pin').value = '';
-    if (erros >= 5) { esperaAte = Date.now() + 30000; erros = 0; err('Senha incorreta 5 vezes. Aguarde 30 segundos.'); } else err('Senha incorreta.');
+    if (modo === 'recuperar' && (!C().rec || (await hashCod($('#lock-cod').value, C().recSalt || '')) !== C().rec)) { falhou('Código de recuperação incorreto'); return; }
+    if (p.length < 6) { err('A senha precisa ter pelo menos 6 caracteres.'); return; }
+    if (p !== $('#lock-pin2').value) { err('As senhas não conferem.'); return; }
+    const eraNovo = modo === 'novo';
+    C().salt = uid(); C().pin = await hashPin(p); save(); liberar();
+    if (eraNovo) { toast('Senha criada'); await gerarCodigo(); } else toast('Senha nova criada. O código de recuperação continua o mesmo.');
   };
-  $('#lock-esqueci').onclick = () => {
-    if (!confirm('Por segurança, a senha não pode ser recuperada.\n\nPara criar uma senha nova, é preciso APAGAR os dados deste aparelho e depois importar a última cópia de segurança (Configurações → Importar cópia).\n\nContinuar?')) return;
+  const apagarTudo = () => {
+    if (!confirm('Sem a senha e sem o código de recuperação, a única saída é APAGAR os dados deste aparelho e depois importar a última cópia de segurança (Configurações → Importar cópia).\n\nContinuar?')) return;
     if (prompt('Digite APAGAR para confirmar') !== 'APAGAR') return;
-    D = normaliza(null); save(); bloquear();
+    D = normaliza(null); save(); modo = 'novo'; bloquear();
   };
+  $('#lock-esqueci').onclick = () => { if (C().rec) { modo = 'recuperar'; bloquear(); } else apagarTudo(); };
+  $('#lock-voltar').onclick = () => { modo = 'entrar'; bloquear(); };
+  $('#lock-semcod').onclick = apagarTudo;
   let escondidoEm = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) escondidoEm = Date.now(); else if (escondidoEm && Date.now() - escondidoEm > 5 * 60 * 1000) bloquear(); });
   window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== UI.tab) go(h); });

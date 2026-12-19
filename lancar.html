@@ -85,6 +85,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); bord
 #lock label.l { text-align: left; }
 #lock input { text-align: center; font-size: 18px; }
 #lock .err { color: var(--bad); min-height: 22px; margin: 10px 0 0; font-size: 14px; }
+#lock .link { display: block; margin-left: auto; margin-right: auto; }
+#rec { position: fixed; inset: 0; z-index: 60; background: rgba(11,11,12,.95); display: grid; place-items: center; padding: 24px; overflow-y: auto; }
+#rec .box { background: var(--surface); border: 1px solid var(--gold); border-radius: 22px; padding: 22px; max-width: 440px; width: 100%; text-align: center; }
+#rec h2 { color: var(--gold-2); font-size: 20px; }
+#rec .sm { font-size: 13.5px; color: var(--muted); }
+#rec .rec-cod { font: 700 28px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; background: var(--surface-2); border: 1px dashed var(--gold); border-radius: 14px; padding: 16px 8px; margin: 14px 0; user-select: all; overflow-wrap: anywhere; }
 .link { background: none; border: 0; color: var(--gold-2); text-decoration: underline; cursor: pointer; margin-top: 14px; font-size: 14px; }
 </style>
 </head>
@@ -97,13 +103,26 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); bord
     <form id="lock-form" autocomplete="on">
       <label class="l" for="lock-cnpj">CNPJ</label>
       <input id="lock-cnpj" name="username" inputmode="numeric" autocomplete="username" placeholder="00.000.000/0000-00">
-      <label class="l" for="lock-pin">Senha</label>
+      <div id="lock-codbox" hidden><label class="l" for="lock-cod">Código de recuperação</label><input id="lock-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></div>
+      <label class="l" for="lock-pin" id="lock-pin-l">Senha</label>
       <input id="lock-pin" type="password" autocomplete="current-password">
       <div id="lock-novo" hidden><label class="l" for="lock-pin2">Repita a senha</label><input id="lock-pin2" type="password" autocomplete="new-password"></div>
       <div class="err" id="lock-err" role="alert"></div>
       <button class="btn gold full" id="lock-btn" disabled>Aguarde…</button>
     </form>
     <button type="button" class="link" id="lock-esqueci" hidden>Esqueci a senha</button>
+    <button type="button" class="link" id="lock-semcod" hidden>Não tenho o código</button>
+    <button type="button" class="link" id="lock-voltar" hidden>Voltar</button>
+  </div>
+</div>
+<div id="rec" hidden role="dialog" aria-modal="true" aria-labelledby="rec-t">
+  <div class="box">
+    <h2 id="rec-t">Seu código de recuperação</h2>
+    <p>Se esquecer a senha deste tablet, este código deixa você criar uma senha nova <b>sem perder os lançamentos</b>. Ele aparece só agora.</p>
+    <div class="rec-cod" id="rec-cod"></div>
+    <p class="sm">Anote no papel e guarde fora do tablet. Ele é diferente do código do computador.</p>
+    <label class="chk" style="justify-content:center"><input type="checkbox" id="rec-ok"> Anotei o código em lugar seguro</label>
+    <button type="button" class="btn gold full" id="rec-fim" disabled>Continuar</button>
   </div>
 </div>
 
@@ -251,38 +270,60 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); bord
     catch (e) { var h = 7; for (var i = 0; i < p.length; i++) h = (h * 31 + p.charCodeAt(i)) | 0; return 'x' + h; }
   }
   function mascara(v) { var d = soDig(v).slice(0, 14), o = ''; for (var i = 0; i < d.length; i++) { if (i === 2 || i === 5) o += '.'; if (i === 8) o += '/'; if (i === 12) o += '-'; o += d[i]; } return o; }
-  var erros = 0, espera = 0;
-  function bloquear() {
-    var novo = !S.pin;
-    $('#lock').hidden = false; document.body.style.overflow = 'hidden';
-    $('#lock-novo').hidden = !novo; $('#lock-esqueci').hidden = novo;
-    $('#lock-sub').textContent = novo ? 'Primeiro acesso neste aparelho: confirme o CNPJ e crie a senha' : 'Lançar gastos e entradas';
-    $('#lock-btn').textContent = novo ? 'Criar senha e entrar' : 'Entrar'; $('#lock-btn').disabled = false;
-    $('#lock-pin').value = ''; $('#lock-pin2').value = ''; $('#lock-err').textContent = '';
+  var erros = 0, espera = 0, modo = 'entrar';
+  var ALF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function normCod(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function novoCodigo() { var a = new Uint32Array(12); crypto.getRandomValues(a); var t = ''; for (var i = 0; i < 12; i++) t += ALF[a[i] % ALF.length]; return t.slice(0, 4) + '-' + t.slice(4, 8) + '-' + t.slice(8); }
+  async function hashCod(c, salt) { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('luma-gastos-rec:' + salt + ':' + normCod(c))); return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+  function mostraCodigo(cod) {
+    return new Promise(function (res) {
+      $('#rec-cod').textContent = cod; $('#rec-ok').checked = false; $('#rec-fim').disabled = true; $('#rec').hidden = false;
+      $('#rec-ok').onchange = function () { $('#rec-fim').disabled = !this.checked; };
+      $('#rec-fim').onclick = function () { $('#rec').hidden = true; $('#rec-cod').textContent = ''; res(); };
+    });
   }
-  function liberar() { $('#lock').hidden = true; document.body.style.overflow = ''; erros = 0; $('#data').value = $('#data').value || hoje(); }
+  async function gerarCodigo() { var cod = novoCodigo(); S.recSalt = uid(); S.rec = await hashCod(cod, S.recSalt); save(); await mostraCodigo(cod); }
+  function bloquear() {
+    if (!S.pin) modo = 'novo'; else if (modo === 'novo') modo = 'entrar';
+    var rec = modo === 'recuperar';
+    $('#lock').hidden = false; document.body.style.overflow = 'hidden';
+    $('#lock-novo').hidden = modo === 'entrar'; $('#lock-codbox').hidden = !rec;
+    $('#lock-esqueci').hidden = modo !== 'entrar'; $('#lock-semcod').hidden = !rec; $('#lock-voltar').hidden = !rec;
+    $('#lock-pin-l').textContent = rec ? 'Nova senha' : 'Senha';
+    $('#lock-sub').textContent = modo === 'novo' ? 'Primeiro acesso neste aparelho: confirme o CNPJ e crie a senha' : rec ? 'Criar senha nova com o código de recuperação' : 'Lançar gastos e entradas';
+    $('#lock-btn').textContent = modo === 'novo' ? 'Criar senha e entrar' : rec ? 'Criar senha nova e entrar' : 'Entrar'; $('#lock-btn').disabled = false;
+    $('#lock-pin').value = ''; $('#lock-pin2').value = ''; $('#lock-cod').value = ''; $('#lock-err').textContent = '';
+  }
+  function liberar() { $('#lock').hidden = true; document.body.style.overflow = ''; erros = 0; modo = 'entrar'; $('#data').value = $('#data').value || hoje(); }
   $('#lock-cnpj').addEventListener('input', function () { this.value = mascara(this.value); });
+  $('#lock-cod').addEventListener('input', function () { var m = normCod(this.value).slice(0, 12).match(/.{1,4}/g); this.value = m ? m.join('-') : ''; });
   $('#lock-form').onsubmit = async function (e) {
     e.preventDefault();
     var err = function (t) { $('#lock-err').textContent = t; };
     if (Date.now() < espera) { err('Muitas tentativas. Aguarde ' + Math.ceil((espera - Date.now()) / 1000) + ' segundos.'); return; }
     if (soDig($('#lock-cnpj').value) !== CNPJ) { err('CNPJ não confere com o do instituto.'); return; }
+    var falhou = function (t) { erros++; if (erros >= 5) { espera = Date.now() + 30000; erros = 0; err(t + ' 5 vezes. Aguarde 30 segundos.'); } else err(t + '.'); };
     var p = $('#lock-pin').value;
-    if (!S.pin) {
-      if (p.length < 6) { err('A senha precisa ter pelo menos 6 caracteres.'); return; }
-      if (p !== $('#lock-pin2').value) { err('As senhas não conferem.'); return; }
-      S.salt = uid(); S.pin = await hash(p); save(); liberar(); toast('Senha criada'); return;
+    if (modo === 'entrar') {
+      if ((await hash(p)) === S.pin) { liberar(); if (!S.rec) { toast('Novo: crie seu código de recuperação'); await gerarCodigo(); } return; }
+      $('#lock-pin').value = ''; falhou('Senha incorreta'); return;
     }
-    if ((await hash(p)) === S.pin) { liberar(); return; }
-    erros++; $('#lock-pin').value = '';
-    if (erros >= 5) { espera = Date.now() + 30000; erros = 0; err('Senha incorreta 5 vezes. Aguarde 30 segundos.'); } else err('Senha incorreta.');
+    if (modo === 'recuperar' && (!S.rec || (await hashCod($('#lock-cod').value, S.recSalt || '')) !== S.rec)) { falhou('Código de recuperação incorreto'); return; }
+    if (p.length < 6) { err('A senha precisa ter pelo menos 6 caracteres.'); return; }
+    if (p !== $('#lock-pin2').value) { err('As senhas não conferem.'); return; }
+    var eraNovo = modo === 'novo';
+    S.salt = uid(); S.pin = await hash(p); save(); liberar();
+    if (eraNovo) { toast('Senha criada'); await gerarCodigo(); } else toast('Senha nova criada');
   };
-  $('#lock-esqueci').onclick = function () {
+  function apagarTudo() {
     var pend = S.itens.filter(function (x) { return !x.enviado; }).length;
-    if (!confirm('A senha não pode ser recuperada. Para criar outra, os lançamentos deste aparelho serão apagados' + (pend ? ' (' + pend + ' ainda não enviados!)' : '') + '. Continuar?')) return;
+    if (!confirm('Sem a senha e sem o código, os lançamentos deste aparelho serão apagados' + (pend ? ' (' + pend + ' ainda não enviados!)' : '') + '. Continuar?')) return;
     if (prompt('Digite APAGAR para confirmar') !== 'APAGAR') return;
-    S = { pin: '', salt: '', itens: [] }; save(); lista(); bloquear();
-  };
+    S = { pin: '', salt: '', itens: [] }; save(); lista(); modo = 'novo'; bloquear();
+  }
+  $('#lock-esqueci').onclick = function () { if (S.rec) { modo = 'recuperar'; bloquear(); } else apagarTudo(); };
+  $('#lock-voltar').onclick = function () { modo = 'entrar'; bloquear(); };
+  $('#lock-semcod').onclick = apagarTudo;
   $('#sair').onclick = bloquear;
   var escondido = 0;
   document.addEventListener('visibilitychange', function () { if (document.hidden) escondido = Date.now(); else if (escondido && Date.now() - escondido > 5 * 60 * 1000) bloquear(); });
