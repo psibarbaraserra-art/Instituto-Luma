@@ -258,6 +258,19 @@ footer.foot .lema { font-family: var(--font-script); font-size: 24px; color: var
   #print { display: block; font: 10.5pt/1.45 var(--font-body); color: #111; }
   #print * { color: #111; }
 }
+#print .p-bg { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: 0; }
+#print .p-cnpj { position: fixed; top: 46.6mm; left: 161mm; width: 40mm; text-align: center; font: 700 8.2pt/1.35 var(--font-body); z-index: 1; }
+#print table.p-page { position: relative; z-index: 1; width: 210mm; table-layout: fixed; margin: 0; border: 0; font-size: inherit; }
+#print table.p-page table { table-layout: auto; }
+#print table.p-page th.r { white-space: normal; }
+#print table.p-page > * > tr { page-break-inside: auto; break-inside: auto; }
+#print table.p-page > * > tr > td { border: 0; padding: 0 17mm; background: none !important; font-weight: inherit; }
+#print .p-sp-top { height: 66mm; }
+#print .p-sp-bot { height: 33mm; }
+#print table.p-page h1:first-child { margin-top: 0; }
+#print .recibo .assin { margin-top: 18px; }
+#print .recibo p[style] { margin-top: 8px !important; }
+#print .recibo + .corte { margin: 12px 0; }
 #print .p-head { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #b8952f; padding-bottom: 10px; margin-bottom: 14px; }
 #print .p-head img { width: 64px; height: 64px; }
 #print .p-head .n { font-size: 9pt; letter-spacing: .3em; text-transform: uppercase; font-weight: 700; }
@@ -335,7 +348,7 @@ footer.foot .lema { font-family: var(--font-script); font-size: 24px; color: var
 <div id="toast" role="status"></div>
 <div id="print"></div>
 
-<script src="obrigacoes.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="obrigacoes.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

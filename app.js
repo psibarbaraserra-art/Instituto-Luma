@@ -61,7 +61,7 @@
     nome: 'Instituto Luma', slogan: 'Luz para mães atípicas', lema: 'Luz que acolhe, orienta e ilumina o caminho das mães atípicas.',
     razao: 'Instituto Luma Luz para Mães Atípicas', fundacao: '2026-07-14',
     cnpj: '68.397.401/0001-60', endereco: 'Rua Palermo, 15, Qd. 38, Conjunto Nova Cidade – Nova Cidade', cidade: 'Manaus/AM', cep: '69097-273',
-    telefone: '', email: 'lumamaesatipicas@gmail.com', instagram: '', pix: '',
+    telefone: '(92) 98113-5631', email: 'lumamaesatipicas@gmail.com', instagram: '@luma.atipicas', pix: '',
     presidente: 'Bárbara Serra Oliveira', vice: 'Virgínia Lima', tesoureira: 'Taciana Moura',
     presidenteProf: 'Psicóloga · CRP 20/13.134', viceProf: 'Psicóloga · CRP 20/13.072', tesoureiraProf: 'Assistente social · CRESS/AM 10.801', coordenacao: '', conselhoFiscal: '',
     tiposAtend: ['Atendimento psicológico', 'Atendimento jurídico', 'Atendimento social', 'Acolhimento / triagem'],
@@ -82,7 +82,7 @@
     const b = novo();
     d = Object.assign(b, d || {});
     d.cfg = Object.assign(JSON.parse(JSON.stringify(CFG0)), d.cfg || {});
-    ['razao', 'fundacao', 'cnpj', 'endereco', 'cidade', 'cep', 'email', 'presidente', 'vice', 'tesoureira', 'presidenteProf', 'viceProf', 'tesoureiraProf'].forEach((k) => { if (!d.cfg[k]) d.cfg[k] = CFG0[k]; });
+    ['razao', 'fundacao', 'cnpj', 'endereco', 'cidade', 'cep', 'email', 'telefone', 'instagram', 'presidente', 'vice', 'tesoureira', 'presidenteProf', 'viceProf', 'tesoureiraProf'].forEach((k) => { if (!d.cfg[k]) d.cfg[k] = CFG0[k]; });
     if (d.cfg.tesoureiraProf === 'Assistente social') d.cfg.tesoureiraProf = CFG0.tesoureiraProf;
     ['maes', 'vol', 'est', 'atend', 'grupos', 'fin', 'bens', 'obrigCustom', 'obrigOcultas', 'docs', 'docsOcultos'].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.obrig || typeof d.obrig !== 'object') d.obrig = {};
@@ -876,9 +876,14 @@
     opt = opt || {};
     const p = $('#print');
     let st = $('#page-style'); if (!st) { st = document.createElement('style'); st.id = 'page-style'; document.head.appendChild(st); }
-    st.textContent = opt.paisagem ? '@media print{@page{size:A4 landscape;margin:12mm}}' : '';
-    p.innerHTML = (opt.semCab ? '' : cabecalho()) + (opt.semTitulo ? '' : `<h1>${esc(titulo)}</h1>${opt.sub ? `<div class="p-sub">${esc(opt.sub)}</div>` : ''}`) + corpo +
+    // retrato: papel timbrado oficial (icons/timbrado.jpg) em todas as páginas; paisagem: cabeçalho compacto
+    const timbrado = !opt.paisagem && !opt.semCab;
+    st.textContent = opt.paisagem ? '@media print{@page{size:A4 landscape;margin:12mm}}' : timbrado ? '@media print{@page{size:A4;margin:0}}' : '';
+    const miolo = (opt.semCab || timbrado ? '' : cabecalho()) + (opt.semTitulo ? '' : `<h1>${esc(titulo)}</h1>${opt.sub ? `<div class="p-sub">${esc(opt.sub)}</div>` : ''}`) + corpo +
       `<div class="p-foot"><span>${esc(C().nome)} · ${esc(C().slogan)}</span><span>Gerado em ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>`;
+    p.innerHTML = timbrado
+      ? `<img class="p-bg" src="icons/timbrado.jpg?v=1" alt=""><div class="p-cnpj">CNPJ:<br>${esc(C().cnpj)}</div><table class="p-page"><thead><tr><td><div class="p-sp-top"></div></td></tr></thead><tfoot><tr><td><div class="p-sp-bot"></div></td></tr></tfoot><tbody><tr><td>${miolo}</td></tr></tbody></table>`
+      : miolo;
     const t0 = document.title; document.title = titulo + (opt.sub ? ' - ' + opt.sub : '');
     const img = $('img', p);
     const vai = () => { window.print(); setTimeout(() => { document.title = t0; }, 500); };
@@ -1077,7 +1082,7 @@
         <p>Recebemos de <b>${esc(f.pessoa || '______________________________________')}</b>${f.pessoaDoc ? ', CPF/CNPJ ' + esc(f.pessoaDoc) : ', CPF/CNPJ ____________________'}, a importância de <b>${brl(f.valor)}</b> (${esc(extenso(f.valor))}), referente a <b>${esc(f.desc)}</b>${f.forma ? ', recebida via ' + esc(f.forma.toLowerCase()) : ''}, em ${fmtD(f.data)}.</p>
         <p>O valor será aplicado integralmente nas finalidades estatutárias do ${esc(C().nome)}, entidade sem fins lucrativos${C().cnpj ? ', CNPJ ' + esc(C().cnpj) : ''}. Agradecemos por ser luz no caminho das mães atípicas.</p>
         ${localData(f.data)}${assin([ST()])}<p class="mini" style="text-align:right">${n}</p></div>`;
-      const corpo = via('1ª via – doador(a)') + '<div class="corte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>' + cabecalho() + via('2ª via – instituto');
+      const corpo = via('1ª via – doador(a)') + '<div class="corte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>' + via('2ª via – instituto');
       imprimir('Recibo de doação ' + f.reciboNum, corpo, { semTitulo: true });
       render();
     },
