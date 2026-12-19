@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Luma Gastos</title>
+<meta name="description" content="Lançar gastos e entradas do Instituto Luma pelo tablet ou celular.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Luma Gastos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest-lancar.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Open+Sans:wght@400;600;700&display=swap">
+<style>
+:root {
+  --bg: #0b0b0c; --surface: #151515; --surface-2: #1d1c1a; --line: #2f2b22;
+  --ink: #f4efe4; --muted: #aaa293; --gold: #d6b04c; --gold-2: #f0d27a; --on-gold: #141109;
+  --ok: #7ccf9a; --ok-bg: #16281d; --bad: #ff8a80; --bad-bg: #331917; --warn: #f0c060; --warn-bg: #2e2412;
+  --rainbow: linear-gradient(90deg, #e53935, #fb8c00, #fdd835, #43a047, #1e88e5, #5e35b1, #8e24aa);
+  --script: "Great Vibes", cursive; --body: "Open Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--body); min-height: 100vh; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: env(safe-area-inset-top, 0); border-bottom: 1px solid var(--line); }
+.top::after { content: ""; display: block; height: 3px; background: var(--rainbow); }
+.top-in { display: flex; align-items: center; gap: 12px; padding: 10px 16px; max-width: 760px; margin: 0 auto; }
+.top img { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold); background: #fff; }
+.brand-k { font-size: 10px; letter-spacing: .32em; text-transform: uppercase; font-weight: 600; display: block; }
+.brand-n { font-family: var(--script); font-size: 30px; line-height: .9; color: var(--gold-2); }
+.brand-s { font-size: 12px; color: var(--muted); display: block; }
+.top .sair { margin-left: auto; background: var(--surface); border: 1px solid var(--line); color: var(--gold-2); border-radius: 12px; padding: 8px 12px; cursor: pointer; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 60px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-bottom: 16px; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 16px; margin-bottom: 14px; }
+.seg button { border: 0; background: transparent; padding: 12px; border-radius: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"].s { background: var(--bad-bg); color: var(--bad); }
+.seg button[aria-pressed="true"].e { background: var(--ok-bg); color: var(--ok); }
+label.l { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
+input, select, textarea { width: 100%; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); border-color: transparent; }
+.valor { font-size: 34px; font-weight: 700; text-align: center; letter-spacing: .02em; padding: 16px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { border: 1px solid var(--line); background: var(--surface-2); padding: 9px 13px; border-radius: 999px; cursor: pointer; font-size: 14px; }
+.chips button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-2); background: color-mix(in srgb, var(--gold) 14%, var(--surface-2)); }
+.chk { display: flex; gap: 10px; align-items: center; margin-top: 14px; font-weight: 600; cursor: pointer; }
+.chk input { width: 22px; height: 22px; accent-color: var(--gold); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; }
+.btn.gold { background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: var(--on-gold); border-color: transparent; }
+.btn.full { width: 100%; margin-top: 18px; font-size: 17px; }
+.btn.sm { padding: 7px 12px; font-size: 13px; }
+.btn.bad { color: var(--bad); }
+.btn:disabled { opacity: .5; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item b { font-size: 15px; }
+.item .sub { font-size: 13px; color: var(--muted); }
+.item .v { text-align: right; font-weight: 700; white-space: nowrap; }
+.item .v.s { color: var(--bad); } .item .v.e { color: var(--ok); }
+.badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.badge.p { background: var(--warn-bg); color: var(--warn); }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.tot { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.tot b { color: var(--ink); }
+.note { border-left: 3px solid var(--gold); background: var(--surface-2); padding: 10px 14px; border-radius: 0 12px 12px 0; font-size: 14px; color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 20px 8px; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--gold); color: var(--on-gold); padding: 11px 18px; border-radius: 999px; font-weight: 700; opacity: 0; pointer-events: none; transition: .25s; z-index: 50; max-width: calc(100vw - 32px); text-align: center; }
+#toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+#lock { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: grid; place-items: center; padding: 24px; overflow-y: auto; }
+#lock .box { text-align: center; max-width: 360px; width: 100%; }
+#lock img { width: 150px; height: 150px; border-radius: 50%; border: 3px solid var(--gold); background: #fff; }
+#lock .brand-k { margin-top: 16px; }
+#lock .brand-n { font-size: 52px; display: block; }
+#lock .sub { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-size: 13px; margin: 6px 0 14px; }
+#lock label.l { text-align: left; }
+#lock input { text-align: center; font-size: 18px; }
+#lock .err { color: var(--bad); min-height: 22px; margin: 10px 0 0; font-size: 14px; }
+.link { background: none; border: 0; color: var(--gold-2); text-decoration: underline; cursor: pointer; margin-top: 14px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="lock">
+  <div class="box">
+    <img src="icons/logo.png" alt="Instituto Luma">
+    <span class="brand-k">Instituto</span><span class="brand-n">Luma</span>
+    <p class="sub" id="lock-sub">Carregando…</p>
+    <form id="lock-form" autocomplete="on">
+      <label class="l" for="lock-cnpj">CNPJ</label>
+      <input id="lock-cnpj" name="username" inputmode="numeric" autocomplete="username" placeholder="00.000.000/0000-00">
+      <label class="l" for="lock-pin">Senha</label>
+      <input id="lock-pin" type="password" autocomplete="current-password">
+      <div id="lock-novo" hidden><label class="l" for="lock-pin2">Repita a senha</label><input id="lock-pin2" type="password" autocomplete="new-password"></div>
+      <div class="err" id="lock-err" role="alert"></div>
+      <button class="btn gold full" id="lock-btn" disabled>Aguarde…</button>
+    </form>
+    <button type="button" class="link" id="lock-esqueci" hidden>Esqueci a senha</button>
+  </div>
+</div>
+
+<header class="top"><div class="top-in">
+  <img src="icons/logo.png" alt="">
+  <div><span class="brand-k">Instituto</span><span class="brand-n">Luma</span><span class="brand-s">Lançar gastos e entradas</span></div>
+  <button class="sair" id="sair" aria-label="Sair">Sair</button>
+</div></header>
+
+<main>
+  <form class="card" id="f" novalidate>
+    <div class="seg" role="group" aria-label="Tipo">
+      <button type="button" class="s" data-tipo="s" aria-pressed="true">− Gasto (saída)</button>
+      <button type="button" class="e" data-tipo="e" aria-pressed="false">+ Entrada</button>
+    </div>
+    <label class="l" for="valor">Valor (R$)</label>
+    <input id="valor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+    <label class="l" for="desc">O que foi?</label>
+    <input id="desc" placeholder="Ex.: lanche do Círculo, papel A4, doação em mãos…" autocomplete="off">
+    <label class="l">Categoria</label>
+    <div class="chips" id="cats"></div>
+    <div class="row">
+      <div><label class="l" for="data">Data</label><input id="data" type="date"></div>
+      <div><label class="l" for="forma">Forma</label><select id="forma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option><option>Boleto</option></select></div>
+    </div>
+    <div class="row">
+      <div><label class="l" for="pessoa" id="pessoa-l">Onde / fornecedor</label><input id="pessoa" autocomplete="off"></div>
+      <div><label class="l" for="conta">Conta</label><select id="conta"><option>Caixa (dinheiro)</option><option selected>Conta bancária</option></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="comp"> <span id="comp-l">Peguei nota fiscal / recibo</span></label>
+    <button class="btn gold full" type="submit">Salvar lançamento</button>
+  </form>
+
+  <section class="card">
+    <h2>Para enviar ao computador</h2>
+    <div class="tot" id="tot"></div>
+    <div id="pend"></div>
+    <button class="btn gold full" id="enviar">Enviar para o computador</button>
+    <p class="note" style="margin-top:14px">Ao tocar em <b>Enviar</b>, abra o arquivo no WhatsApp, Drive ou e-mail e mande para você mesma. No computador: <b>Financeiro → Importar do tablet</b>. Se enviar duas vezes, o computador não duplica.</p>
+  </section>
+
+  <section class="card">
+    <h2>Já enviados</h2>
+    <div id="env"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn sm" id="reenviar">Enviar de novo os últimos 30 dias</button>
+      <button class="btn sm bad" id="limpar">Limpar enviados</button>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  var LS = 'luma-gastos-v1';
+  var CNPJ = '68397401000160';
+  var CAT_S = ['Lanche e alimentação', 'Material de escritório', 'Material de limpeza e higiene', 'Material terapêutico e pedagógico', 'Transporte', 'Manutenção e reparos', 'Eventos', 'Comunicação e gráfica', 'Compra de bens (patrimônio)', 'Água, luz e internet', 'Telefone', 'Aluguel', 'Tarifas bancárias', 'Impostos e taxas', 'Outras despesas'];
+  var CAT_E = ['Doação de pessoa física', 'Doação de empresa', 'Contribuição de associada', 'Bazar, eventos e rifas', 'Outras receitas'];
+  function $(s) { return document.querySelector(s); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmtD(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) : ''; }
+  function brl(v) { return (+v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function soDig(s) { return String(s || '').replace(/\D/g, ''); }
+  function money(s) { s = String(s || '').replace(/[R$\s]/g, ''); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); var v = parseFloat(s); return isNaN(v) ? 0 : Math.round(v * 100) / 100; }
+  function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2800); }
+  var S;
+  try { S = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { S = null; }
+  if (!S || !Array.isArray(S.itens)) S = { pin: '', salt: '', itens: [] };
+  function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { alert('Não foi possível salvar neste aparelho.'); } }
+
+  /* ---------- formulário ---------- */
+  var tipo = 's'; var cat = '';
+  function chips() {
+    var lista = tipo === 's' ? CAT_S : CAT_E;
+    if (lista.indexOf(cat) < 0) cat = lista[0];
+    $('#cats').innerHTML = lista.map(function (c) { return '<button type="button" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c) + '</button>'; }).join('');
+    $('#pessoa-l').textContent = tipo === 's' ? 'Onde / fornecedor' : 'Quem doou / pagou';
+    $('#comp-l').textContent = tipo === 's' ? 'Peguei nota fiscal / recibo' : 'Comprovante guardado (recibo, Pix)';
+    document.querySelectorAll('[data-tipo]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo)); });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tipo]'); if (t) { tipo = t.dataset.tipo; cat = ''; chips(); return; }
+    var c = e.target.closest('[data-cat]'); if (c) { cat = c.dataset.cat; chips(); return; }
+    var d = e.target.closest('[data-del]'); if (d) { if (confirm('Apagar este lançamento?')) { S.itens = S.itens.filter(function (x) { return x.id !== d.dataset.del; }); save(); lista(); } }
+  });
+  $('#forma').addEventListener('change', function () { $('#conta').value = this.value === 'Dinheiro' ? 'Caixa (dinheiro)' : 'Conta bancária'; });
+  function limpaForm() { $('#valor').value = ''; $('#desc').value = ''; $('#pessoa').value = ''; $('#comp').checked = false; $('#data').value = hoje(); }
+  $('#f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = money($('#valor').value);
+    if (!(v > 0)) { toast('Digite o valor'); $('#valor').focus(); return; }
+    var desc = $('#desc').value.trim();
+    if (!desc) { toast('Escreva o que foi'); $('#desc').focus(); return; }
+    S.itens.push({ id: 'tab-' + uid(), criado: new Date().toISOString(), tipo: tipo, valor: v, desc: desc, cat: cat, data: $('#data').value || hoje(), forma: $('#forma').value, conta: $('#conta').value, pessoa: $('#pessoa').value.trim(), comprovante: $('#comp').checked, enviado: '' });
+    save(); limpaForm(); lista(); toast((tipo === 's' ? 'Gasto' : 'Entrada') + ' de ' + brl(v) + ' salvo');
+  });
+
+  /* ---------- listas ---------- */
+  function linha(x, podeApagar) {
+    return '<div class="item"><div><b>' + esc(x.desc) + '</b><div class="sub">' + fmtD(x.data) + ' · ' + esc(x.cat) + (x.pessoa ? ' · ' + esc(x.pessoa) : '') + ' · ' + esc(x.forma) + '</div>' +
+      '<div style="margin-top:4px">' + (x.comprovante ? '<span class="badge ok">com nota</span>' : '<span class="badge p">sem nota</span>') + (x.enviado ? ' <span class="badge">enviado ' + fmtD(x.enviado) + '</span>' : '') + '</div></div>' +
+      '<div><div class="v ' + x.tipo + '">' + (x.tipo === 's' ? '− ' : '+ ') + brl(x.valor) + '</div>' + (podeApagar ? '<div style="text-align:right;margin-top:6px"><button class="btn sm bad" data-del="' + x.id + '">Apagar</button></div>' : '') + '</div></div>';
+  }
+  function lista() {
+    var P = S.itens.filter(function (x) { return !x.enviado; }).sort(function (a, b) { return (b.data + b.criado).localeCompare(a.data + a.criado); });
+    var E = S.itens.filter(function (x) { return x.enviado; }).sort(function (a, b) { return (b.data + b.criado).localeCompare(a.data + a.criado); });
+    var gs = P.filter(function (x) { return x.tipo === 's'; }).reduce(function (a, x) { return a + x.valor; }, 0);
+    var en = P.filter(function (x) { return x.tipo === 'e'; }).reduce(function (a, x) { return a + x.valor; }, 0);
+    $('#tot').innerHTML = P.length ? '<span>' + P.length + ' lançamento(s)</span><span>Gastos <b>' + brl(gs) + '</b> · Entradas <b>' + brl(en) + '</b></span>' : '';
+    $('#pend').innerHTML = P.length ? P.map(function (x) { return linha(x, true); }).join('') : '<div class="empty">Nada para enviar. Tudo em dia ✨</div>';
+    $('#enviar').disabled = !P.length;
+    $('#env').innerHTML = E.length ? E.slice(0, 30).map(function (x) { return linha(x, false); }).join('') : '<div class="empty">Nenhum lançamento enviado ainda.</div>';
+    $('#limpar').disabled = !E.length; $('#reenviar').disabled = !E.length;
+  }
+
+  /* ---------- enviar ---------- */
+  async function enviar(itens, marcar) {
+    var dados = { tipo: 'luma-lancamentos', versao: 1, gerado: new Date().toISOString(), itens: itens.map(function (x) { var c = Object.assign({}, x); delete c.enviado; return c; }) };
+    var nome = 'luma-gastos-' + hoje() + '-' + pad(new Date().getHours()) + pad(new Date().getMinutes()) + '.json';
+    var txt = JSON.stringify(dados, null, 1);
+    var ok = false;
+    try {
+      var file = new File([txt], nome, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Lançamentos Instituto Luma', text: itens.length + ' lançamento(s) do Instituto Luma' }); ok = true; }
+    } catch (e) { if (e && e.name === 'AbortError') { toast('Envio cancelado'); return; } }
+    if (!ok) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = nome; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); ok = true;
+      toast('Arquivo baixado: mande para o computador');
+    }
+    if (ok && marcar) { var h = hoje(); itens.forEach(function (x) { x.enviado = h; }); save(); lista(); if (navigator.canShare) toast(itens.length + ' lançamento(s) enviados'); }
+  }
+  $('#enviar').onclick = function () { enviar(S.itens.filter(function (x) { return !x.enviado; }), true); };
+  $('#reenviar').onclick = function () { var lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10); var L = S.itens.filter(function (x) { return x.enviado && x.data >= lim; }); if (!L.length) { toast('Nada nos últimos 30 dias'); return; } enviar(L, false); };
+  $('#limpar').onclick = function () { if (!confirm('Tirar da lista os lançamentos já enviados? Confira antes se eles aparecem no computador.')) return; S.itens = S.itens.filter(function (x) { return !x.enviado; }); save(); lista(); };
+
+  /* ---------- entrada com CNPJ e senha ---------- */
+  async function hash(p) {
+    p = 'luma-gastos:' + (S.salt || '') + ':' + p;
+    try { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p)); return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+    catch (e) { var h = 7; for (var i = 0; i < p.length; i++) h = (h * 31 + p.charCodeAt(i)) | 0; return 'x' + h; }
+  }
+  function mascara(v) { var d = soDig(v).slice(0, 14), o = ''; for (var i = 0; i < d.length; i++) { if (i === 2 || i === 5) o += '.'; if (i === 8) o += '/'; if (i === 12) o += '-'; o += d[i]; } return o; }
+  var erros = 0, espera = 0;
+  function bloquear() {
+    var novo = !S.pin;
+    $('#lock').hidden = false; document.body.style.overflow = 'hidden';
+    $('#lock-novo').hidden = !novo; $('#lock-esqueci').hidden = novo;
+    $('#lock-sub').textContent = novo ? 'Primeiro acesso neste aparelho: confirme o CNPJ e crie a senha' : 'Lançar gastos e entradas';
+    $('#lock-btn').textContent = novo ? 'Criar senha e entrar' : 'Entrar'; $('#lock-btn').disabled = false;
+    $('#lock-pin').value = ''; $('#lock-pin2').value = ''; $('#lock-err').textContent = '';
+  }
+  function liberar() { $('#lock').hidden = true; document.body.style.overflow = ''; erros = 0; $('#data').value = $('#data').value || hoje(); }
+  $('#lock-cnpj').addEventListener('input', function () { this.value = mascara(this.value); });
+  $('#lock-form').onsubmit = async function (e) {
+    e.preventDefault();
+    var err = function (t) { $('#lock-err').textContent = t; };
+    if (Date.now() < espera) { err('Muitas tentativas. Aguarde ' + Math.ceil((espera - Date.now()) / 1000) + ' segundos.'); return; }
+    if (soDig($('#lock-cnpj').value) !== CNPJ) { err('CNPJ não confere com o do instituto.'); return; }
+    var p = $('#lock-pin').value;
+    if (!S.pin) {
+      if (p.length < 6) { err('A senha precisa ter pelo menos 6 caracteres.'); return; }
+      if (p !== $('#lock-pin2').value) { err('As senhas não conferem.'); return; }
+      S.salt = uid(); S.pin = await hash(p); save(); liberar(); toast('Senha criada'); return;
+    }
+    if ((await hash(p)) === S.pin) { liberar(); return; }
+    erros++; $('#lock-pin').value = '';
+    if (erros >= 5) { espera = Date.now() + 30000; erros = 0; err('Senha incorreta 5 vezes. Aguarde 30 segundos.'); } else err('Senha incorreta.');
+  };
+  $('#lock-esqueci').onclick = function () {
+    var pend = S.itens.filter(function (x) { return !x.enviado; }).length;
+    if (!confirm('A senha não pode ser recuperada. Para criar outra, os lançamentos deste aparelho serão apagados' + (pend ? ' (' + pend + ' ainda não enviados!)' : '') + '. Continuar?')) return;
+    if (prompt('Digite APAGAR para confirmar') !== 'APAGAR') return;
+    S = { pin: '', salt: '', itens: [] }; save(); lista(); bloquear();
+  };
+  $('#sair').onclick = bloquear;
+  var escondido = 0;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) escondido = Date.now(); else if (escondido && Date.now() - escondido > 5 * 60 * 1000) bloquear(); });
+
+  limpaForm(); chips(); lista(); bloquear();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>

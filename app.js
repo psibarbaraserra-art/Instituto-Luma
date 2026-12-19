@@ -694,7 +694,7 @@
   VIEWS.fin = () => {
     const f = UI.fin;
     const contas = C().contas.map((c) => `<div class="kpi"><div class="l">${esc(c)}</div><div class="v${saldoAtual(c) < 0 ? ' neg' : ''}">${brl(saldoAtual(c))}</div><div class="s">saldo atual</div></div>`).join('');
-    return head('Financeiro', 'Livro caixa do instituto: entradas (doações, convênios, eventos) e saídas, com recibo de doação e planilha para o contador.', `<button class="btn gold" data-act="new" data-col="fin" data-tipo="e">${ic('plus')} Entrada</button><button class="btn" data-act="new" data-col="fin" data-tipo="s">${ic('plus')} Saída</button><button class="btn" data-act="csv">Exportar planilha</button>`) +
+    return head('Financeiro', 'Livro caixa do instituto: entradas (doações, convênios, eventos) e saídas, com recibo de doação e planilha para o contador.', `<button class="btn gold" data-act="new" data-col="fin" data-tipo="e">${ic('plus')} Entrada</button><button class="btn" data-act="new" data-col="fin" data-tipo="s">${ic('plus')} Saída</button><button class="btn" data-act="csv">Exportar planilha</button><label class="btn" title="Trazer os gastos lançados no tablet ou celular">Importar do tablet<input type="file" accept=".json,application/json" id="imp-tab" hidden></label>`) +
       `<div class="grid-cards">${contas}<div id="kpi-mes" style="display:contents"></div></div>
       <div class="toolbar"><input type="month" data-f="fin.mes" value="${f.mes}" aria-label="Mês"><select data-f="fin.tipo">${optsHTML([['e', 'Entradas'], ['s', 'Saídas']], f.tipo, 'Entradas e saídas')}</select>
       <select data-f="fin.cat">${optsHTML([...C().catEntrada, ...C().catSaida], f.cat, 'Todas as categorias')}</select><select data-f="fin.conta">${optsHTML(C().contas, f.conta, 'Todas as contas')}</select>
@@ -1262,6 +1262,29 @@
     const t = e.target;
     if (t.dataset.cfg !== undefined) { const k = t.dataset.cfg; C()[k] = t.type === 'number' ? +t.value : t.value.trim(); save(); toast('Salvo'); return; }
     if (t.dataset.saldo !== undefined) { C().saldoIni[t.dataset.saldo] = parseMoney(t.value); t.value = n2(C().saldoIni[t.dataset.saldo]); save(); toast('Saldo inicial salvo'); return; }
+    if (t.id === 'imp-tab' && t.files[0]) {
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (!d || d.tipo !== 'luma-lancamentos' || !Array.isArray(d.itens)) throw new Error('formato');
+          let novos = 0; let ja = 0;
+          d.itens.forEach((x) => {
+            if (!x || !x.id || !(+x.valor > 0)) return;
+            if (D.fin.some((f) => f.id === x.id)) { ja++; return; }
+            const tipo = x.tipo === 'e' ? 'e' : 's';
+            const lista = tipo === 'e' ? C().catEntrada : C().catSaida;
+            const cat = String(x.cat || '');
+            if (cat && Array.isArray(lista) && !lista.includes(cat)) lista.push(cat);
+            D.fin.push({ id: String(x.id), tipo, data: String(x.data || '').slice(0, 10) || hoje(), valor: Math.round(+x.valor * 100) / 100, cat, conta: String(x.conta || ''), desc: String(x.desc || ''), pessoa: String(x.pessoa || ''), pessoaDoc: '', forma: String(x.forma || ''), fonte: (C().fontes || [])[0] || '', docNum: '', comprovante: !!x.comprovante, obs: 'Lançado pelo tablet', criado: x.criado || new Date().toISOString(), alterado: new Date().toISOString() });
+            novos++;
+          });
+          save(); render();
+          alert(novos ? novos + ' lançamento(s) importado(s) do tablet.' + (ja ? ' ' + ja + ' já estavam no computador e não foram repetidos.' : '') + ' Confira no Financeiro e marque o comprovante quando guardar a nota.' : 'Nenhum lançamento novo: ' + (ja ? 'todos os ' + ja + ' já estavam no computador.' : 'o arquivo está vazio.'));
+        } catch (err) { alert('Arquivo inválido. Escolha o arquivo "luma-gastos-....json" enviado pelo tablet.'); }
+      };
+      r.readAsText(t.files[0]); t.value = ''; return;
+    }
     if (t.id === 'imp' && t.files[0]) {
       const r = new FileReader();
       r.onload = () => {

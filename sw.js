@@ -1,7 +1,7 @@
 // Guarda o app do Instituto Luma no aparelho para abrir mesmo sem internet.
 // Ao publicar uma versão nova, troque o número de VERSAO para o aparelho atualizar.
-const VERSAO = 'luma-gestao-v6';
-const ARQUIVOS = ['./', 'index.html', 'app.js', 'obrigacoes.js', 'manifest.webmanifest', 'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'equipe/barbara.jpg', 'equipe/virginia.jpg', 'equipe/taciana.jpg'];
+const VERSAO = 'luma-gestao-v7';
+const ARQUIVOS = ['./', 'index.html', 'app.js', 'obrigacoes.js', 'manifest.webmanifest', 'lancar.html', 'manifest-lancar.webmanifest', 'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'equipe/barbara.jpg', 'equipe/virginia.jpg', 'equipe/taciana.jpg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
